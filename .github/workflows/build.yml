@@ -58,11 +58,19 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          # Without this, avdmanager and emulator can disagree on where virtual phones are kept.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           IMAGE="system-images;android-34;google_apis;x86_64"
           yes | sdkmanager "$IMAGE" emulator platform-tools > /dev/null
           echo no | avdmanager create avd -n test -k "$IMAGE" -d pixel_6
           nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 10
+          kill -0 $! || { echo "The emulator stopped straight away"; exit 1; }
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Emulator log
+        if: failure()
+        run: tail -60 emulator.log; df -h .; ls -l /dev/kvm
       - name: Post alerts and check the result
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" bash scripts/smoke-test.sh app-debug.apk
       - uses: actions/upload-artifact@v4
