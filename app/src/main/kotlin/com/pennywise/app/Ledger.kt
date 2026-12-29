@@ -95,7 +95,7 @@ class Ledger private constructor(context: Context) : SQLiteOpenHelper(context, "
                     values.put("seen_name", found.counterparty)
                     writableDatabase.execSQL(
                         "UPDATE tx SET counterparty = ?, category = ? WHERE id = ? AND counterparty IS NULL AND category = ?",
-                        arrayOf(
+                        arrayOf<Any?>(
                             found.counterparty, Categories.suggest(found.counterparty, found.direction, learned()),
                             id, Categories.suggest(null, found.direction),
                         ),
