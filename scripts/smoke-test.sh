@@ -56,8 +56,9 @@ expect "one-time password not stored" "0" "$(sql "SELECT COUNT(*) FROM tx WHERE 
 
 adb shell am force-stop $PKG
 open_app
-# 12.50 + 48.20
-shows 'S$60.70'
+# After a restart the app catches up on alerts still showing. By now that includes the S$99.00
+# one, whose app has since been chosen. The others must not be counted twice: 12.50 + 48.20 + 99.00
+shows 'S$159.70'
 shows 'FAIRPRICE FINEST'
 shot 2-transactions
 tap Review
