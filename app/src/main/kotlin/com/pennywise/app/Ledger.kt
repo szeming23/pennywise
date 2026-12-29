@@ -49,7 +49,8 @@ class Ledger private constructor(context: Context) : SQLiteOpenHelper(context, "
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     override fun onConfigure(db: SQLiteDatabase) {
-        db.execSQL("PRAGMA secure_delete = ON")
+        // Overwrites deleted text on disk. This PRAGMA returns a row, which execSQL would reject.
+        db.rawQuery("PRAGMA secure_delete = ON", null).use { it.moveToFirst() }
     }
 
     private fun changed() = version.update { it + 1 }

@@ -4,12 +4,24 @@
 set -euo pipefail
 PKG=com.pennywise.app
 mkdir -p smoke
-trap 'adb logcat -d -b crash > smoke/crash.txt || true' EXIT
+trap 'adb logcat -d -b crash > smoke/crash.txt || true; head -40 smoke/crash.txt' EXIT
 
 sql() { echo "$1" | adb shell run-as $PKG sqlite3 databases/ledger.db; }
 post() { adb shell "cmd notification post -t '$2' $1 '$3'" > /dev/null; sleep 1; }
 shot() { adb exec-out screencap -p > "smoke/$1.png"; }
 open_app() { adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 6; }
+screen() { adb exec-out uiautomator dump /dev/tty; }
+shows() {
+  for _ in 1 2 3 4 5 6; do
+    if screen | grep -qF "$1"; then echo "ok: screen shows \"$1\""; return; fi
+    sleep 2
+  done
+  echo "FAIL: screen doesn't show \"$1\". It shows:"; screen | grep -oE ' text="[^"]+"' || true; exit 1
+}
+tap() {
+  read -r x1 y1 x2 y2 < <(screen | grep -oE "text=\"$1\"[^>]*bounds=\"[^\"]+\"" | tail -1 | grep -oE '[0-9]+' | tail -4 | paste -sd' ')
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 2
+}
 expect() {
   if [ "$2" = "$3" ]; then echo "ok: $1"; else echo "FAIL: $1"; echo "  expected: $2"; echo "  got:      $3"; exit 1; fi
 }
@@ -17,6 +29,7 @@ expect() {
 adb shell input keyevent 82
 adb install "$1"
 open_app
+shows 'Automatic capture is off'
 shot 1-first-run
 
 # Fake alerts come from the shell app. The first is sent before that app is chosen.
@@ -43,8 +56,18 @@ expect "one-time password not stored" "0" "$(sql "SELECT COUNT(*) FROM tx WHERE 
 
 adb shell am force-stop $PKG
 open_app
+# 12.50 + 48.20
+shows 'S$60.70'
+shows 'FAIRPRICE FINEST'
 shot 2-transactions
-read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
-adb shell input tap $((W / 2)) $((H * 93 / 100)); sleep 3; shot 3-review
-adb shell input tap $((W * 5 / 6)) $((H * 93 / 100)); sleep 4; shot 4-settings
+tap Review
+shows 'PayNow SGD 12.00 KOPI UNCLE'
+shot 3-review
+tap Settings
+shows 'Only the apps you choose below are read'
+shot 4-settings
+tap Transactions
+tap KOUFU
+shows 'Original alert'
+shot 5-edit
 expect "no crashes" "" "$(adb logcat -d -b crash | grep $PKG || true)"
